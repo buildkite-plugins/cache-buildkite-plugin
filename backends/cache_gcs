@@ -132,8 +132,9 @@ restore_cache() {
       use_rsync='true'
     fi
   else
-    # For gsutil, use ls -d for efficiency
-    if gcs_cmd ls -d "${full_path}/" &>/dev/null; then
+    # For gsutil, use ls -d for efficiency. It also lists a single object
+    # (without the trailing slash), so only a directory should match here.
+    if gcs_cmd ls -d "${full_path}/" 2>/dev/null | grep -qxF "${full_path}/"; then
       use_rsync='true'
     fi
   fi
