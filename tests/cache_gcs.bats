@@ -298,3 +298,14 @@ setup() {
   rm -rf "${BATS_TEST_TMPDIR}/gcs-cache"
   rm -rf "${BATS_TEST_TMPDIR}/new-file"
 }
+
+@test 'Single file restore with gsutil uses cp' {
+  stub gsutil \
+    'ls -d gs://my-bucket/new-file/ : echo gs://my-bucket/new-file' \
+    'cp gs://my-bucket/new-file \* : true'
+
+  run "${PWD}/backends/cache_gcs" get new-file "${BATS_TEST_TMPDIR}/new-file"
+
+  assert_success
+  unstub gsutil
+}
