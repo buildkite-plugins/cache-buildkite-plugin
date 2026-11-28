@@ -298,3 +298,53 @@ setup() {
   rm -rf "${BATS_TEST_TMPDIR}/gcs-cache"
   rm -rf "${BATS_TEST_TMPDIR}/new-file"
 }
+
+@test 'Compressed restores skip the directory check' {
+  export BUILDKITE_PLUGIN_GCS_CACHE_PREFIX=cache-prefix
+  export BUILDKITE_PLUGIN_GCS_CACHE_QUIET=1
+
+  for compression in zstd tgz zip custom; do
+    export BUILDKITE_PLUGIN_CACHE_COMPRESSION="$compression"
+    stub gsutil '-q cp gs://my-bucket/cache-prefix/archive \* : echo downloaded'
+
+    run "${PWD}/backends/cache_gcs" get archive "${BATS_TEST_TMPDIR}/download"
+
+    assert_success
+    assert_output 'downloaded'
+    unstub gsutil
+  done
+}
+
+@test 'gcloud storage compressed restores skip the directory check' {
+  export BUILDKITE_PLUGIN_GCS_CACHE_CLI=gcloud
+  export BUILDKITE_PLUGIN_CACHE_COMPRESSION=zstd
+  stub gcloud 'storage cp gs://my-bucket/archive \* : echo downloaded'
+
+  run "${PWD}/backends/cache_gcs" get archive "${BATS_TEST_TMPDIR}/download"
+
+  assert_success
+  assert_output 'downloaded'
+  unstub gcloud
+}
+
+@test 'Compressed download failures propagate without falling back to rsync' {
+  export BUILDKITE_PLUGIN_CACHE_COMPRESSION=zstd
+  stub gsutil 'cp gs://my-bucket/archive \* : exit 42'
+
+  run "${PWD}/backends/cache_gcs" get archive "${BATS_TEST_TMPDIR}/download"
+
+  assert_failure 42
+  unstub gsutil
+}
+
+@test 'Explicitly disabled compression still checks for a directory' {
+  export BUILDKITE_PLUGIN_CACHE_COMPRESSION=none
+  stub gsutil \
+    'ls -d gs://my-bucket/archive/ : exit 1' \
+    'cp gs://my-bucket/archive \* : true'
+
+  run "${PWD}/backends/cache_gcs" get archive "${BATS_TEST_TMPDIR}/download"
+
+  assert_success
+  unstub gsutil
+}
