@@ -122,6 +122,14 @@ restore_cache() {
   local key
   key="$(build_key "${from}")"
   local full_path="gs://${BUILDKITE_PLUGIN_GCS_CACHE_BUCKET}/${key}"
+
+  # Compression always produces a single object. Avoid a separate gcloud/gsutil
+  # call to check if it is a directory in this case.
+  if [ "${BUILDKITE_PLUGIN_CACHE_COMPRESSION:-none}" != 'none' ]; then
+    gcs_copy "${full_path}" "${to}" false
+    return $?
+  fi
+
   local cli
   cli=$(get_gcs_cli)
 
